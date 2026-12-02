@@ -1,0 +1,86 @@
+Dynamic Clustering
+
+I got this from the paper -> 
+Yixin Luo and Zhouwang Yang, “DynGAN: Solving Mode Collapse in GANs With Dynamic Clustering,” IEEE Transactions on Pattern Analysis and Machine Intelligence, 2024.
+Paper link: https://doi.org/10.1109/TPAMI.2024.3367532
+
+A GAN has two main parts. The G makes samples, and the D tries to tell real samples from generated ones. 
+During training, the G learns to fool the D.
+
+The trouble is that the G can get stuck making only some kinds of samples. For example, if the training set contains 
+many different kinds of faces, it might make realistic faces but keep repeating a small set of looks. It has missed other 
+parts of the training data. This is called mode collapse.
+
+DynGAN asks a practical question: can the D help us find the real training examples that the G is still 
+failing to make?
+
+So the D gives each real example a score. If it is very sure that a real example is real, that can be a clue that 
+the G has not learned to make examples like it yet. DynGAN uses these scores to flag possible gaps in what the 
+G can make.
+
+These scores are more like clues not perfect labels. A high score does not tell us the exact reason an example is hard. 
+DynGAN uses the scores as a signal for where to give the G more focused practice.
+
+   1. You start with a regular GAN. The G & D train in the usual way for a while. This gives them time to learn the broad shape of the data before DynGAN 
+   starts changing the groups.
+
+   2. Give the real training examples scores. DynGAN passes the real examples through the D. Examples that have 
+   scores that pass a chosen threshold are marked as "might be underrepresented" by the G. The threshold here is delta.
+
+   3. At the beginning all training examples belong to one group. When DynGAN finds enough potentially underrepresented 
+   examples in a group, it divides that group into two -> examples the G seems to cover better, and examples it may be 
+   missing. The new groups can just get labels like g0 and g1. A group is only split when both sides have enough examples. 
+   This avoids making tiny groups that are too small to train on. We should set a maximum number of groups so I don't forget.
+
+   4. You can like tidy up the groups. The D has an internal feature representation -> a set of numbers that summarizes useful 
+   info it found in an example. DynGAN can use these features to adjust the groups so that examples with similar features are 
+   placed together. This adjustment is weighted. Examples that seem well covered are encouraged to stay with their current 
+   group. Examples flagged as potentially missing can move more freely. In the project code this feature-based regrouping 
+   should be adaptive. Turning it off gives the “DynGAN without adaptive repartitioning” comparison.
+
+   5. We'll train the GAN with group labels so the G now receives both a random input and a group label. The D 
+   receives the example and its group label too. During training, a real example and its generated comparison use the same 
+   group label. This asks the G to learn what examples from that particular group should look like.
+
+   6. As the G improves DynGAN scores the real examples again. If a group still contains enough examples that look 
+   underrepresented, it can be split again, up to the group limit. So the groups can become more detailed as training goes on.
+      - I'm still looking into this.
+
+Sooooo Partitioning -> Imagine a face dataset with several broad looks. The G might learn some looks but miss others. 
+A regular GAN gets one overall training signal, and it may keep improving the looks it already makes well. DynGAN tries to 
+identify the part that is still being missed, give it a label, and train the G to handle that part separately. The 
+labels do not say “this is a woman” “this person wears glasses” or any other human-provided category. They are groups created 
+from the training process itself (latent). They are just a way to organize examples that appear to share a coverage problem or 
+D features.
+
+*THE FOLLOWING IS AI GENERATED:*
+
+How this project uses DynGAN
+----------------------------
+
+The code has a warm-up period, then periodically scores the real data, observes the scores, and updates the groups. It can use 
+D features for the adaptive regrouping step. In the conditional models, both the G and D use group labels. The project compares:
+   - Baseline: no dynamic groups.
+   - DynGAN: dynamic groups with adaptive regrouping.
+   - DynGAN without adaptive regrouping: groups can split, but the feature-based adjustment is skipped.
+   - Combined: DynGAN groups plus pairing regularization.
+
+The group count, split threshold, minimum group size, and timing are settings. Changing them can change how often groups split 
+and how useful those groups are.
+
+What to watch out for
+---------------------
+
+The D is not a perfect detector of missing data. Its scores can be noisy or poorly calibrated, especially early in training. 
+A threshold that is too sensitive may split groups too often; one that is too strict may miss useful splits. Very small groups 
+can also make training unstable, which is why the code uses a minimum group size.
+
+The paper reports that DynGAN can improve mode coverage on synthetic and real datasets, but that does not guarantee the same result 
+on this project's FFHQ setup. The point of the experiment is to compare the methods fairly using the same data, model settings, 
+and random seeds.
+
+In one sentence
+---------------
+
+DynGAN uses the D to find parts of the real dataset the G may be missing, turns those parts into training groups, and teaches the 
+G to handle each group.
