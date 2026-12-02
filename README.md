@@ -1,36 +1,41 @@
 # DynGAN / pairing on FFHQ 64x64
- 
+
 ## Setup
 ```
 pip install torch torchvision pillow numpy scipy pytorch-fid
-git clone https://github.com/NVlabs/ffhq-dataset && cd ffhq-dataset
-python download_ffhq.py --thumbs          # 128x128 PNGs, ~1.95 GB
 ```
-Put (or symlink) the `thumbnails128x128/` folder under a directory, e.g. `./ffhq/`.
+Download the FFHQ 128x128 thumbnails and place the `thumbnails128x128/` folder
+under `../FFHQ/`. Keep the images outside this Git repository, or pass their
+folder with `--data-root`.
 FFHQ is CC BY-NC-SA 4.0 (non-commercial; cite the StyleGAN paper; not for
 facial-recognition work).
- 
+
 The first run decodes and resizes 70k PNGs to 64x64 and caches them as
 `<data-root>/ffhq_64_{train,val}.npy`. Train = first 60,000 images, val = last 10,000.
- 
+
 ## Runs
+
+On Apple silicon, the default `--device auto` selects MPS when available; on a
+CUDA machine it selects CUDA. FFHQ caches and run outputs default to folders
+outside the repository (`../FFHQ/` and `../preview_runs/`).
+
 ```
-python main.py --data-root ffhq --model baseline
-python main.py --data-root ffhq --model dyngan
-python main.py --data-root ffhq --model dyngan --no-adaptive    # DynGAN- ablation
-python main.py --data-root ffhq --model pairing
-python main.py --data-root ffhq --model combined
+python main.py --data-root ../FFHQ --model baseline
+python main.py --data-root ../FFHQ --model dyngan
+python main.py --data-root ../FFHQ --model dyngan --no-adaptive    # DynGAN- ablation
+python main.py --data-root ../FFHQ --model pairing
+python main.py --data-root ../FFHQ --model combined
 ```
-Use the same `--seed` across models. Quick smoke test:
+Use the same `--seed` across models. This tiny run checks the training path; it
+is not meant to produce good images:
 ```
-python main.py --data-root ffhq --model dyngan --steps 300 --no-fid \
-    --partition-warmup-steps 100 --partition-update-every 100 --observe-every 50 \
-    --min-cluster-size 20 --eval-every 100
+python main.py --data-root ../FFHQ --model dyngan --smoke --no-fid
 ```
  
-## Outputs (`runs_ffhq/`)
-- `<model>_metrics.csv`: FID vs train/val subsets, partition count, collapse score, D mean.
-- `<model>_samples_<step>.png`: EMA-generator samples. For conditional models each row
-  is one partition (same z across rows), so you can see what each partition learned.
+## Outputs (`../preview_runs/`)
+- `<model>_metrics.csv`: FID vs train/val subsets, bin coverage, partition count, and
+  discriminator scores around DynGAN's split threshold.
+- `<model>_samples_<step>.png`: EMA-generator samples. With one partition this is
+  an 8x8 grid; after splits, each row shows the same latent inputs under one partition.
 - `<model>.pt`: checkpoint (G, G_ema, D, P, partition labels).
- 
+

@@ -7,11 +7,11 @@ class Config:
 
     # Reproducibility / runtime
     seed: int = 7
-    device: str = "cuda"
-    output_dir: str = "runs_ffhq"
+    device: str = "auto"
+    output_dir: str = "../preview_runs"
 
     # FFHQ data (64x64 only)
-    data_root: str = "ffhq"          # folder that contains thumbnails128x128/
+    data_root: str = "../FFHQ"       # folder that contains thumbnails128x128/
     resolution: int = 64
 
     # Ring data

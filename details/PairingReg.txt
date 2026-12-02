@@ -1,0 +1,62 @@
+Pairing Regularization
+
+I used the paper: 
+Kuan-Yu Lin, Yu-Chih Huang, and Tie Liu, “Pairing Regularization for Mitigating Many-to-One Collapse in GANs,” arXiv:2604.20130, 2026.
+Paper link: https://arxiv.org/abs/2604.20130
+
+So basically, G takes a random input, usually called z, and turns it into an image. Ideally, changing z should give the G a 
+chance to make a different image. Sometimes many different z values lead to almost the same image. The G may still make images 
+that look real, and it may even cover several broad types of images. But it wastes much of its random input: changing z does not 
+lead to much change in the output. The paper calls this many-to-one collapse or intra-mode collapse.
+
+This is different from missing a whole kind of image. Missing a broad type is a coverage problem between groups. Repeating nearly 
+the same image within a group is a variety-within-the-group problem.
+
+What pairing reg does is it adds a small extra task during training -> given a generated image and a list of random inputs, 
+identify which input made that image. If several different random inputs make nearly identical images, it will be hard for 
+the pairing network to tell those inputs apart. The pairing loss sends a learning signal back through the G, encouraging it to 
+make its outputs more distinguishable for different inputs.
+
+The regularizer is called “pairing” because each generated image has a known partner: the exact z that was fed into the G.
+
+   1. We get a batch of random inputs so for example, draw z1, z2, z3, and z4. These are four different random points from the G’s 
+   input space.
+
+   2. We then make one generated image from each input and the G produces G(z1), G(z2), G(z3), and G(z4). We know which input belongs 
+   with each image bc we just made them.
+
+   3. Next we make the pairing network compare images and inputs. The pairing network turns each image and each z into comparable 
+   feature vectors. It compares every generated image with every z in the batch, making a table of match "scores." The correct matches 
+   are the diagonal pairs: G(z1) with z1, G(z2) with z2, and so on. The other pairs are mismatches, such as G(z1) with z3.
+
+   4. Calc how well it finds the right partners -> We reward the pairing network for giving the correct z the highest match score 
+   for each image. The incorrect z values act as alternatives it needs to distinguish from the correct one.
+
+   5. Use the loss to update both the pairing network and the G. So the pairing network learns to know the correct image-input matches. 
+   At the same time, the loss also updates the G. If two different inputs produce images that are too hard to tell apart, the G gets 
+   like pressure to make those images more distinguishable. The normal GAN loss is still used. It continues to teach the G to make 
+   realistic images. The pairing loss is added to that objective with a weight called lambda_pair.
+
+
+I like how we are combining pairing with DynGAN. DynGAN improves inter-mode coverage so it makes samples from the different groups and 
+pairing regularization mkaes better the intra-mode coverage -> its makes different samples within a group instead of repeating near copies.
+Together they should fix both kinds of repetition.
+
+Pairing asks the G to make different random inputs easier to tell apart. If its weight is too strong, the G could focus too much 
+on being distinguishable and not enough on making realistic, useful samples. The GAN loss and the choice of lambda_pair still matter.
+
+*THE FOLLOWING IS AI GENERATED:*
+
+Pairing cannot invent information that is not in the training data, and it does not ensure that each real-data group is represented. 
+It is aimed at reducing repeated mappings, not guaranteeing complete coverage. A good evaluation should check both image quality and 
+diversity.
+
+The paper's results are evidence that the method can help in its tested settings. They do not guarantee the same result on this project's 
+FFHQ subset or with its model and training schedule. That is why the project compares baseline, pairing-only, DynGAN-only, and combined 
+runs.
+
+In one sentence
+---------------
+
+Pairing regularization gives the G an extra reason to make different random inputs produce distinguishable images, while the GAN loss 
+still pushes those images to look real.

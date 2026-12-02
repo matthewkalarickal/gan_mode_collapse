@@ -36,6 +36,10 @@ def main():
     parser.add_argument("--base-ch", type=int, default=None,
                         help="conv width (default 64; 16 is much faster)")
     parser.add_argument("--feature-dim", type=int, default=None)
+    parser.add_argument("--lambda-pair", type=float, default=None,
+                        help="weight for pairing regularization (default 0.05)")
+    parser.add_argument("--d-steps", type=int, default=None,
+                        help="discriminator updates per generator update (default 1)")
     parser.add_argument("--subset", type=int, default=None,
                         help="use only the first N training images (fast tests)")
     parser.add_argument("--smoke", action="store_true",
@@ -56,6 +60,7 @@ def main():
         "delta": args.delta, "smoothing": args.smoothing,
         "eval_every": args.eval_every,
         "base_ch": args.base_ch, "feature_dim": args.feature_dim,
+        "lambda_pair": args.lambda_pair, "d_steps": args.d_steps,
     }
     if args.smoke:
         # Not a meaningful experiment: delta=1.0 / tolerance=0.0 force a split so

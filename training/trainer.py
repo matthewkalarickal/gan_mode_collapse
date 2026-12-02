@@ -31,9 +31,23 @@ def set_grad(module, enabled):
 
 
 def _device_from_config(config):
-    if config.device.startswith("cuda") and not torch.cuda.is_available():
-        return torch.device("cpu")
-    return torch.device(config.device)
+    requested = config.device
+    if requested == "auto":
+        if torch.cuda.is_available():
+            requested = "cuda"
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            requested = "mps"
+        else:
+            requested = "cpu"
+    elif requested.startswith("cuda") and not torch.cuda.is_available():
+        requested = "mps" if (
+            hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+        ) else "cpu"
+    elif requested == "mps" and not (
+        hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+    ):
+        requested = "cpu"
+    return torch.device(requested)
 
 
 def _sample_generator_labels(partitioner, batch_size, device, same_label=False):
@@ -64,12 +78,16 @@ def _save_sample_grid(g_eval, partitioner, fixed_z, path, conditional, device):
     """Conditional: one row per partition, same z across rows. Else 8x8 grid."""
     from torchvision.utils import save_image
     if conditional:
-        z = fixed_z[:8]
-        rows = []
-        for k in range(partitioner.num_partitions):
-            y = torch.full((z.size(0),), k, dtype=torch.long, device=device)
-            rows.append(g_eval(z, y))
-        imgs = torch.cat(rows)
+        if partitioner.num_partitions == 1:
+            y = torch.zeros(fixed_z.size(0), dtype=torch.long, device=device)
+            imgs = g_eval(fixed_z, y)
+        else:
+            z = fixed_z[:8]
+            rows = []
+            for k in range(partitioner.num_partitions):
+                y = torch.full((z.size(0),), k, dtype=torch.long, device=device)
+                rows.append(g_eval(z, y))
+            imgs = torch.cat(rows)
     else:
         imgs = g_eval(fixed_z)
     save_image(imgs, path, nrow=8, normalize=True, value_range=(-1, 1))
@@ -147,7 +165,10 @@ def train(config, model_name, train_set, val_set=None):
         if config.use_bins:
             from training.bins import BinCoverage
             bins = BinCoverage(train_set.all(), n_bins=config.n_bins, device=device)
-        fixed_z = torch.randn(64, config.latent_dim, device=device)
+        fixed_z = torch.randn(
+            64, config.latent_dim,
+            generator=torch.Generator().manual_seed(config.seed + 1),
+        ).to(device)
     else:
         mode_std = config.grid_std if config.dataset == "grid" else config.data_std
 
@@ -163,7 +184,8 @@ def train(config, model_name, train_set, val_set=None):
         "covered_modes", "normalized_mode_entropy", "mean_within_mode_distance", "high_quality",
         "fid_train", "fid_val", "precision", "recall", "density", "coverage",
         "covered_bins", "bin_entropy", "bin_tv",
-        "num_partitions", "collapse_score", "num_collapsed", "d_real_mean",
+        "num_partitions", "collapse_score", "collapse_threshold",
+        "num_collapsed", "d_real_mean", "d_real_p95",
         "partition_sizes",
     ]
     last_info = {}
@@ -171,6 +193,8 @@ def train(config, model_name, train_set, val_set=None):
     with open(metrics_file, "w", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=columns)
         writer.writeheader()
+
+        print(f"[device] training on {device}")
 
         for step in range(1, config.steps + 1):
             # -------------------- Discriminator updates --------------------
@@ -241,8 +265,6 @@ def train(config, model_name, train_set, val_set=None):
 
             # ------------------- Dynamic repartitioning -------------------
             if conditional and step >= config.partition_warmup_steps:
-                if step % config.observe_every == 0:
-                    partitioner.observe(D, all_real)
                 if step % config.partition_update_every == 0:
                     last_info = partitioner.update(D, all_real)
                     if "parents" in last_info:
@@ -252,12 +274,16 @@ def train(config, model_name, train_set, val_set=None):
                     print(
                         f"[partition update] step={step} "
                         f"score={last_info['collapse_score']:.4f} "
+                        f"threshold={last_info['threshold']:.4f} "
+                        f"above={last_info['num_collapsed']} "
                         f"D_mean={last_info['d_real_mean']:.4f} "
                         f"D_p95={last_info['d_real_p95']:.4f} "
                         f"partitions={last_info['num_partitions']} "
                         f"sizes={last_info['partition_sizes']} "
                         f"reason={last_info.get('reason', '')}"
                     )
+                elif step % config.observe_every == 0:
+                    partitioner.observe(D, all_real)
 
             # ----------------------------- Logging -------------------------
             if step % config.log_every == 0:
@@ -280,8 +306,10 @@ def train(config, model_name, train_set, val_set=None):
                     "covered_bins": NAN, "bin_entropy": NAN, "bin_tv": NAN,
                     "num_partitions": partitioner.num_partitions if conditional else 1,
                     "collapse_score": last_info.get("collapse_score", NAN),
+                    "collapse_threshold": last_info.get("threshold", NAN),
                     "num_collapsed": last_info.get("num_collapsed", 0),
                     "d_real_mean": last_info.get("d_real_mean", NAN),
+                    "d_real_p95": last_info.get("d_real_p95", NAN),
                     "partition_sizes": str(
                         partitioner.partition_sizes() if conditional else [n_train]
                     ),
