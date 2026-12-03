@@ -18,6 +18,35 @@ import torch
 PRDC_KEYS = ("precision", "recall", "density", "coverage")
 
 
+def _frechet_distance(mu1, sigma1, mu2, sigma2, eps=1e-6):
+    """Compute FID without relying on pytorch-fid's old scipy sqrtm call."""
+    from scipy import linalg
+
+    mu1, mu2 = np.atleast_1d(mu1), np.atleast_1d(mu2)
+    sigma1, sigma2 = np.atleast_2d(sigma1), np.atleast_2d(sigma2)
+    if mu1.shape != mu2.shape or sigma1.shape != sigma2.shape:
+        raise ValueError("FID reference and generated statistics have different shapes")
+
+    diff = mu1 - mu2
+    covmean = linalg.sqrtm(sigma1.dot(sigma2))
+    if not np.isfinite(covmean).all():
+        offset = np.eye(sigma1.shape[0]) * eps
+        covmean = linalg.sqrtm((sigma1 + offset).dot(sigma2 + offset))
+
+    if np.iscomplexobj(covmean):
+        if not np.allclose(np.diagonal(covmean).imag, 0, atol=1e-3):
+            raise ValueError(
+                f"FID covariance square root has imaginary part "
+                f"{np.max(np.abs(covmean.imag))}"
+            )
+        covmean = covmean.real
+
+    return float(
+        diff.dot(diff) + np.trace(sigma1) + np.trace(sigma2)
+        - 2 * np.trace(covmean)
+    )
+
+
 class FIDEvaluator:
     def __init__(self, device, real_sets, n_real=10000, seed=0, prdc_k=5):
         """real_sets: dict name -> uint8 tensor [N,3,H,W] (e.g. train/val)."""
@@ -26,13 +55,12 @@ class FIDEvaluator:
         self.available = False
         try:
             from pytorch_fid.inception import InceptionV3
-            from pytorch_fid.fid_score import calculate_frechet_distance
         except ImportError:
             print("[fid] pytorch-fid not installed -> FID/PRDC disabled "
                   "(pip install pytorch-fid scipy)")
             return
         self.device = device
-        self._frechet = calculate_frechet_distance
+        self._frechet = _frechet_distance
         self.model = InceptionV3([InceptionV3.BLOCK_INDEX_BY_DIM[2048]]).to(device).eval()
 
         gen = torch.Generator().manual_seed(seed)
