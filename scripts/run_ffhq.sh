@@ -3,8 +3,8 @@
 #   STEPS=50000 bash scripts/run_ffhq.sh
 set -e
 SEEDS=${SEEDS:-"1 2 3"}
-ROOT=${ROOT:-results}
-DATA=${DATA:-ffhq/ffhq}
+ROOT=${ROOT:-../preview_runs/results}
+DATA=${DATA:-../FFHQ}
 STEPS=${STEPS:-100000}
 
 run() {
