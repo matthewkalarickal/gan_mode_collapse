@@ -145,6 +145,27 @@ class DynamicPartitioner:
         self.last_collapse_mask = collapsed
         collapse_score = collapsed.float().mean().item()
 
+        # Show whether the fixed DynGAN cutoff is simply too strict for the
+        # discriminator's current score range. This is diagnostic only: the
+        # actual split below still uses the configured paper-style threshold.
+        candidate_thresholds = sorted(set((0.50, 0.60, 0.70, 0.80, 0.90, threshold)))
+        candidate_splits = []
+        for candidate in candidate_thresholds:
+            candidate_mask = probs > candidate
+            n_collapsed = int(candidate_mask.sum().item())
+            n_covered = probs.numel() - n_collapsed
+            can_split = (
+                n_collapsed >= self.min_cluster_size
+                and n_covered >= self.min_cluster_size
+                and n_collapsed / max(1, probs.numel()) > self.tolerance
+            )
+            candidate_splits.append({
+                "threshold": float(candidate),
+                "collapsed": n_collapsed,
+                "covered": n_covered,
+                "can_split": can_split,
+            })
+
         info = {
             "updated": False,
             "collapse_score": collapse_score,
@@ -159,6 +180,7 @@ class DynamicPartitioner:
             "d_real_max": probs.max().item(),
             "fraction_above_080": (probs > 0.80).float().mean().item(),
             "fraction_above_090": (probs > 0.90).float().mean().item(),
+            "candidate_splits": candidate_splits,
         }
 
         if collapse_score <= self.tolerance:

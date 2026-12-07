@@ -1,1 +1,0 @@
-step,d_loss,g_gan_loss,pair_loss,covered_modes,normalized_mode_entropy,mean_within_mode_distance,high_quality,fid_train,fid_val,precision,recall,density,coverage,covered_bins,bin_entropy,bin_tv,num_partitions,collapse_score,num_collapsed,d_real_mean,partition_sizes

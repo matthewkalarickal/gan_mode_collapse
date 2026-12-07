@@ -115,6 +115,9 @@ GRID_PRESET = dict(
 
 def make_config(dataset):
     cfg = Config(dataset=dataset)
+    if dataset == "ffhq":
+        # FFHQ discriminator scores crossed 0.60 early in training.
+        cfg.delta = 2 / 3  # D(x) cutoff = 1 / (1 + delta) = 0.60
     if dataset in ("ring", "grid"):
         for key, value in RING_PRESET.items():
             setattr(cfg, key, value)

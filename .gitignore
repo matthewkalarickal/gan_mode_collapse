@@ -5,3 +5,7 @@ __pycache__/
 runs_ffhq/
 runs_grid/
 runs_ring/
+
+.venv/
+.DS_Store
+.pytest_cache/

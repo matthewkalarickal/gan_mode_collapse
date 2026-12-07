@@ -282,6 +282,15 @@ def train(config, model_name, train_set, val_set=None):
                         f"sizes={last_info['partition_sizes']} "
                         f"reason={last_info.get('reason', '')}"
                     )
+                    candidates = last_info.get("candidate_splits", [])
+                    if candidates:
+                        summary = ", ".join(
+                            f"{item['threshold']:.3f}:{item['collapsed']}/"
+                            f"{item['covered']}"
+                            f"{' split-ready' if item['can_split'] else ''}"
+                            for item in candidates
+                        )
+                        print(f"[partition thresholds] collapsed/covered by cutoff: {summary}")
                 elif step % config.observe_every == 0:
                     partitioner.observe(D, all_real)
 
