@@ -63,6 +63,7 @@ class MLPDiscriminator(nn.Module):
         return logits
 
 
+# this is our pairing networkkkk
 class MLPPairingNetwork(nn.Module):
     def __init__(self, latent_dim=2, input_dim=2, embedding_dim=64):
         super().__init__()

@@ -27,9 +27,10 @@ def r1_penalty(discriminator, real, y=None):
     )[0]
     return grad.flatten(start_dim=1).square().sum(dim=1).mean()
 
-
+# pairing loss
+# i explained how the loss works in the report & details/PairingReg.txt
 def pairing_loss(pairing_network, fake, z):
-    """InfoNCE-style loss: diagonal image/latent pairs are positives."""
+
     scores = pairing_network(fake, z)
     targets = torch.arange(fake.size(0), device=fake.device)
     return F.cross_entropy(scores, targets)
