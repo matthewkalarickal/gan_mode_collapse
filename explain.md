@@ -20,24 +20,25 @@ python main.py --model combined --dataset ffhq --data-root ../FFHQ \
   --observe-every 500 --min-cluster-size 100 \
   --output-dir ../preview_runs/repeat_20k/combined
 
-## here are all the commands (AI structured)
-|---|---|
-| `python main.py` | obv runs main.py the file that reads your settings and starts training |
-| `--model combined` | so first dyngan decides when to split the real images into groups and pairing asks the generator to make different random inputs produce distinguishable faces within a group |
-| `--dataset ffhq` | that selects the ffhq face dataset we used for this whole project |
-| `--data-root ../FFHQ` | AI* Tells the program where to find the images. From the repo folder, `..` means “go up one folder,” so this points to `FinalProject/FFHQ`. that's specific to my (Andry) computer only|
-| `--subset 20000` | Uses **20,000 real training images**. These are the faces the model learns from. |
-| `--steps 20000` | Runs **20,000 training iterations**. Each step uses a batch of images, so the model sees training images more than once. |
-| `--eval-every 5000` | this runs an evaluation every 5k steps... the sample grid and metrics are due at step 20,000. The terminal can still print training updates earlier. |
-| `--device mps` | thats how I use my M3 Pro’s GPU |
-| `--seed 7` | pretty obvious (same random conditions) |
-| `--delta 0.1` | AI* controls how high a real image’s discriminator score must be for dynagn to flag it as potentially underrepresented. The cutoff is `1 / (1 + delta)`, so `0.1` gives **0.909**. |
-| `--partition-warmup-steps 1000` | this starts with all imgs in one group and lets the GAN train for 1,000 steps before it even has its first chance to split |
-| `--partition-update-every 1000` | this checks whether to split at every # steps and `K` (# of groups) only increases when the split rules are met |
-| `--observe-every 500` | here every 500 steps the model updates its record of how the discriminator scores the real images. dyngan uses those scores when it checks whether to split. |
-| `--min-cluster-size 100` | each group created by a split needs at least 100 real images so dyngan doesn't have tiny groups |
-| `--output-dir ../preview_runs/repeat_20k/combined` | that's just the directory to save samples and stats to |
+## each command and what they do (AI structured)
 
+| Command or option | What it does |
+|---|---|
+| `python main.py` | Runs `main.py`, which reads the settings and starts training. |
+| `--model combined` | Uses DynGAN and pairing regularization together. DynGAN decides when to split the real faces into groups. Within each group, pairing encourages the generator to make different faces when the random input changes. |
+| `--dataset ffhq` | Selects FFHQ, the face dataset we used for our image experiments. |
+| `--data-root ../FFHQ` | Tells the program where to find the faces. On my Mac, `..` goes up one folder from the repo, and `FFHQ` is the dataset folder there. |
+| `--subset 20000` | Uses 20,000 real faces for training. |
+| `--steps 20000` | Trains for 20,000 steps. Each step uses a batch of faces, so the model sees the same faces multiple times during the run. |
+| `--eval-every 5000` | Saves a sample grid and calculates metrics at steps 5,000, 10,000, 15,000, and 20,000. The terminal also prints progress between evaluations. |
+| `--device mps` | Runs training on my M3 Pro’s GPU. |
+| `--seed 7` | Sets the random seed to 7 so we can repeat the run with the same starting conditions. |
+| `--delta 0.1` | Sets the cutoff DynGAN uses to flag real faces the generator may be missing. The cutoff is `1 / (1 + delta)`, so with `0.1`, a face needs a score above about `0.909` to be flagged. |
+| `--partition-warmup-steps 1000` | Starts with all faces in one group. DynGAN first checks whether to split that group at step 1,000. |
+| `--partition-update-every 1000` | Checks whether to split every 1,000 steps. `K` is the number of groups, and it only goes up when the split rules are met. |
+| `--observe-every 500` | Every 500 steps, DynGAN updates its record of the discriminator’s scores for the real faces. It uses those scores at the next split check. |
+| `--min-cluster-size 100` | A split needs to leave at least 100 real faces in each new group. |
+| `--output-dir ../preview_runs/repeat_20k/combined` | Saves the samples and stats in `preview_runs/repeat_20k/combined`, one folder up from the repo. |
 
 ## main.py
 
